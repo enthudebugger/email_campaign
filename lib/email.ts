@@ -221,10 +221,69 @@ export async function sendEmail(data: EmailData) {
       messageId: info?.messageId || 'unknown',
     }
   } catch (error: any) {
-    console.error('SMTP error:', error)
+    // Enhanced error logging for debugging
+    console.error('SMTP error details:', {
+      message: error.message,
+      code: error.code,
+      command: error.command,
+      response: error.response,
+      responseCode: error.responseCode,
+      stack: error.stack,
+    })
+    
+    // Provide more helpful error messages
+    let errorMessage = error.message || 'Failed to send email'
+    
+    // Check for SMTP AUTH disabled error (most common Outlook issue in 2025)
+    if (error.responseCode === 535 && (
+      error.message?.includes('5.7.139') || 
+      error.message?.includes('SmtpClientAuthentication is disabled') ||
+      error.message?.includes('smtp_auth_disabled')
+    )) {
+      errorMessage = '❌ SMTP Authentication is Disabled for Your Outlook Account\n\n' +
+        'Microsoft has disabled SMTP AUTH (Basic Authentication) for security reasons.\n\n' +
+        'SOLUTIONS:\n\n' +
+        'Option 1: Enable SMTP AUTH (if you have admin access)\n' +
+        '• For Office 365/Work accounts: Contact your IT admin to enable SMTP AUTH\n' +
+        '• Admin can enable via PowerShell: Set-CASMailbox -Identity your-email@domain.com -SmtpClientAuthenticationDisabled $false\n' +
+        '• Or via Exchange Admin Center → Mailboxes → Your Mailbox → Mail Flow Settings\n\n' +
+        'Option 2: Use OAuth 2.0 (Recommended for personal accounts)\n' +
+        '• Outlook.com personal accounts now require OAuth 2.0\n' +
+        '• This requires Azure AD app registration (complex setup)\n\n' +
+        'Option 3: Use an Alternative Email Service (Easiest)\n' +
+        '• Use Gmail with App Password (still supports SMTP)\n' +
+        '• Use SendGrid, Mailgun, or AWS SES (professional services)\n' +
+        '• These services are designed for programmatic email sending\n\n' +
+        `Original error: ${error.message}\n` +
+        `More info: https://aka.ms/smtp_auth_disabled`
+    }
+    // Check for other Outlook authentication errors
+    else if (error.responseCode === 535 || error.message?.includes('535')) {
+      errorMessage = 'Authentication failed. Common causes:\n' +
+        '1. SMTP authentication may be disabled for your account\n' +
+        '2. Make sure you\'re using an App Password (not your regular password)\n' +
+        '3. Two-factor authentication must be enabled\n' +
+        '4. For Office 365 accounts, SMTP authentication may need to be enabled by admin\n' +
+        `Original error: ${error.message}`
+    } else if (error.code === 'EAUTH') {
+      errorMessage = 'Authentication failed. Please verify:\n' +
+        '1. Your email address and App Password are correct\n' +
+        '2. Two-factor authentication is enabled\n' +
+        '3. You\'re using the correct SMTP host (smtp-mail.outlook.com for Outlook.com, smtp.office365.com for Office 365)\n' +
+        `Original error: ${error.message}`
+    } else if (error.code === 'ETIMEDOUT' || error.code === 'ECONNECTION') {
+      errorMessage = 'Connection timeout. Please check:\n' +
+        '1. Your internet connection\n' +
+        '2. Firewall/antivirus isn\'t blocking SMTP connections\n' +
+        '3. SMTP_HOST and SMTP_PORT are correct\n' +
+        `Original error: ${error.message}`
+    }
+    
     return {
       success: false,
-      error: error.message || 'Failed to send email',
+      error: errorMessage,
+      errorCode: error.code,
+      responseCode: error.responseCode,
     }
   }
 }

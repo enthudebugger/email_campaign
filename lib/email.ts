@@ -107,7 +107,7 @@ function getTransporter() {
     return transporter
   }
 
-  const smtpHost = process.env.SMTP_HOST || 'smtp-mail.outlook.com'
+  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com'
   const smtpPort = parseInt(process.env.SMTP_PORT || '587')
   const smtpUser = process.env.SMTP_USER || process.env.SMTP_EMAIL
   const smtpPassword = process.env.SMTP_PASSWORD || process.env.SMTP_APP_PASSWORD
@@ -141,9 +141,9 @@ function getTransporter() {
       user: smtpUser,
       pass: smtpPassword,
     },
-    // SMTP TLS settings
+    // SMTP TLS settings - Gmail compatible
     tls: {
-      rejectUnauthorized: true, // For development, set to true in production
+      rejectUnauthorized: true, // Gmail uses valid certificates
     },
   })
 
@@ -269,7 +269,7 @@ export async function sendEmail(data: EmailData) {
       errorMessage = 'Authentication failed. Please verify:\n' +
         '1. Your email address and App Password are correct\n' +
         '2. Two-factor authentication is enabled\n' +
-        '3. You\'re using the correct SMTP host (smtp-mail.outlook.com for Outlook.com, smtp.office365.com for Office 365)\n' +
+        '3. You\'re using the correct SMTP host (smtp.gmail.com for Gmail)\n' +
         `Original error: ${error.message}`
     } else if (error.code === 'ETIMEDOUT' || error.code === 'ECONNECTION') {
       errorMessage = 'Connection timeout. Please check:\n' +
@@ -297,7 +297,7 @@ export async function sendBulkEmails(emails: EmailData[]) {
       email: email.to,
       ...result,
     })
-    // Add a delay to avoid rate limiting (Outlook: 300 emails per day for free accounts)
+    // Add a delay to avoid rate limiting (Gmail: 500 emails/day free, 2000/day Workspace)
     await new Promise(resolve => setTimeout(resolve, 200))
   }
   

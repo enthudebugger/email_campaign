@@ -181,35 +181,32 @@ export async function sendEmail(data: EmailData) {
     // No unsubscribe section in email body - makes it look more personal
     // Unsubscribe headers are still included for compliance, but not visible to user
 
-    // Prepare email headers - optimized to avoid Promotions tab
+    // Headers that improve deliverability and avoid spam filters
     const headers: Record<string, string> = {
       'X-Entity-Ref-ID': data.contactId || 'unknown',
-      // Mark as personal/transactional, not promotional
-      'X-Priority': '1', // High priority
-      'Importance': 'high',
-      'X-Mailer': 'Personal Email', // Not a marketing tool
-      // Don't set Precedence: bulk - that's for marketing emails
+      // Normal priority – avoid "high" on every email (spam filters penalize overuse)
+      'X-Priority': '3',
+      'Importance': 'normal',
+      // Neutral mailer; avoid claiming "personal" when sending in bulk
+      'X-Mailer': 'Node',
+      // Do NOT set Precedence: bulk/junk/auto – that routes to spam/promotions
     }
 
     if (unsubscribeUrl) {
+      // Required by Gmail for bulk senders; helps avoid spam folder
       headers['List-Unsubscribe'] = `<${unsubscribeUrl}>`
       headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
-      // Mark as transactional with unsubscribe option
       headers['X-Auto-Response-Suppress'] = 'All'
     }
 
-    // Send as plain text only - no HTML
     const mailOptions = {
       from: `${fromName} <${fromEmail}>`,
       to: data.to,
       replyTo: replyTo,
       subject: data.subject,
-      // Send only plain text - looks like natural personal email
       text: plainTextContent,
-      // No HTML - this makes it look like a personal email, not a campaign
       headers: headers,
-      // Mark as personal email
-      priority: 'high' as const,
+      priority: 'normal' as const,
       date: new Date(),
     }
 
